@@ -1,0 +1,49 @@
+#!/bin/sh
+# ---------------------------------------------------------------------------
+# Wrapper simples para rodar o Maven sem precisar instala-lo separadamente.
+#
+# NOTA: este NAO e' o script oficial "Apache Maven Wrapper" (gerado por
+# `mvn wrapper:wrapper`) - e' uma versao simplificada, escrita a mao, que faz
+# a mesma coisa: usa o "mvn" do PATH se ja existir; senao baixa e usa uma
+# copia local do Maven. Preferi escrever uma versao simples e auditavel a
+# reproduzir de memoria o script oficial (bem mais longo) sem poder testa-lo
+# de ponta a ponta nesta sessao (sem acesso ao Maven Central no momento).
+#
+# Se preferir, ignore este arquivo e instale o Maven normalmente:
+# https://maven.apache.org/install.html
+# ---------------------------------------------------------------------------
+set -e
+
+MAVEN_VERSION=3.9.9
+SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
+WRAPPER_DIR="$SCRIPT_DIR/.mvn/wrapper"
+MAVEN_HOME_LOCAL="$WRAPPER_DIR/apache-maven-$MAVEN_VERSION"
+DIST_URL="https://repo.maven.apache.org/maven2/org/apache/maven/apache-maven/$MAVEN_VERSION/apache-maven-$MAVEN_VERSION-bin.zip"
+
+if command -v mvn >/dev/null 2>&1; then
+  exec mvn "$@"
+fi
+
+if [ ! -x "$MAVEN_HOME_LOCAL/bin/mvn" ]; then
+  echo "[mvnw] Comando 'mvn' nao encontrado no PATH."
+  echo "[mvnw] Baixando Apache Maven $MAVEN_VERSION em $WRAPPER_DIR ..."
+  mkdir -p "$WRAPPER_DIR"
+  TMP_ZIP="$WRAPPER_DIR/maven-download.zip"
+
+  if command -v curl >/dev/null 2>&1; then
+    curl -fsSL -o "$TMP_ZIP" "$DIST_URL"
+  elif command -v wget >/dev/null 2>&1; then
+    wget -q -O "$TMP_ZIP" "$DIST_URL"
+  else
+    echo "[mvnw] Erro: nem 'curl' nem 'wget' foram encontrados." >&2
+    echo "[mvnw] Instale o Maven manualmente: https://maven.apache.org/install.html" >&2
+    exit 1
+  fi
+
+  unzip -q "$TMP_ZIP" -d "$WRAPPER_DIR"
+  rm -f "$TMP_ZIP"
+  chmod +x "$MAVEN_HOME_LOCAL/bin/mvn"
+  echo "[mvnw] Maven $MAVEN_VERSION pronto em $MAVEN_HOME_LOCAL"
+fi
+
+exec "$MAVEN_HOME_LOCAL/bin/mvn" "$@"

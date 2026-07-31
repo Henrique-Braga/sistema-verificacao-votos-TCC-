@@ -1,0 +1,374 @@
+<div class="screen-header">
+  <h1>1. Detalhes da Reunião</h1>
+  <p>
+    Prepare a reunião do conselho antes da apuração: cadastre a reunião, as pautas que serão
+    votadas e a lista de conselheiros com direito a voto.
+  </p>
+</div>
+
+<div class="subtabs">
+  <button
+    type="button"
+    class="subtab"
+    [class.active]="subtab === 'reuniao'"
+    (click)="irParaSubtab('reuniao')"
+  >
+    Cadastrar Reunião
+  </button>
+  <button
+    type="button"
+    class="subtab"
+    [class.active]="subtab === 'pautas'"
+    (click)="irParaSubtab('pautas')"
+  >
+    Cadastrar Pautas
+  </button>
+  <button
+    type="button"
+    class="subtab"
+    [class.active]="subtab === 'conselheiros'"
+    (click)="irParaSubtab('conselheiros')"
+  >
+    Carregar Lista de Conselheiros
+  </button>
+</div>
+
+<!-- SUBTAB: CADASTRAR REUNIÃO -->
+<div *ngIf="subtab === 'reuniao'">
+  <div class="card">
+    <h2>Nova reunião</h2>
+    <p class="sub">Dados gerais da reunião do conselho</p>
+    <div class="grid-3">
+      <div class="field">
+        <label>Conselho</label>
+        <select [(ngModel)]="conselho" name="conselho">
+          <option *ngFor="let c of conselhos" [value]="c">{{ c }}</option>
+        </select>
+      </div>
+      <div class="field">
+        <label>Data</label>
+        <input type="date" [(ngModel)]="data" name="data" />
+      </div>
+      <div class="field">
+        <label>Horário</label>
+        <input type="time" [(ngModel)]="horario" name="horario" />
+      </div>
+    </div>
+    <div class="field">
+      <label>Link da reunião (Teams)</label>
+      <input
+        type="text"
+        style="width:100%"
+        [(ngModel)]="linkTeams"
+        name="linkTeams"
+        placeholder="https://teams.microsoft.com/l/meetup-join/..."
+      />
+    </div>
+
+    <div style="margin-top:20px;display:flex;gap:10px;">
+      <button class="btn btn-primary" [disabled]="salvandoReuniao" (click)="salvarReuniao()">
+        Salvar reunião
+      </button>
+      <button class="btn btn-ghost" (click)="cancelarReuniao()">Cancelar</button>
+    </div>
+    <p class="field-hint" style="margin:10px 0 0;">
+      Depois de salvar, vá até a aba "Cadastrar Pautas" para adicionar as pautas desta reunião.
+    </p>
+  </div>
+
+  <div class="card">
+    <div class="toolbar">
+      <h2 style="margin:0;">Reuniões cadastradas</h2>
+      <span class="pill-note">{{ reunioes.length }} reunião(ões)</span>
+    </div>
+    <table>
+      <thead>
+        <tr>
+          <th>Conselho</th>
+          <th>Data</th>
+          <th>Pautas</th>
+          <th>Status</th>
+          <th></th>
+        </tr>
+      </thead>
+      <tbody>
+        <ng-container *ngFor="let r of reunioes">
+          <tr>
+            <td>{{ r.conselho }}</td>
+            <td>{{ r.data }}</td>
+            <td>{{ r.quantidadePautas ?? 0 }} pauta(s)</td>
+            <td>
+              <span class="badge" [ngClass]="badgeStatus(r.status).classe">{{
+                badgeStatus(r.status).texto
+              }}</span>
+            </td>
+            <td style="text-align:right;">
+              <button class="btn btn-outline btn-sm" (click)="verDetalhes(r)">Ver detalhes</button>
+            </td>
+          </tr>
+          <tr *ngIf="reuniaoExpandidaId === r.id">
+            <td colspan="5" style="background: var(--cinza-bg);">
+              <div *ngIf="pautasDaReuniaoExpandida.length === 0" style="color: var(--texto-suave); font-size: 12.5px;">
+                Nenhuma pauta cadastrada para esta reunião.
+              </div>
+              <div class="pauta-item" *ngFor="let p of pautasDaReuniaoExpandida">
+                <div>
+                  <div class="titulo">{{ p.titulo }}</div>
+                  <div class="desc" *ngIf="p.descricao">{{ p.descricao }}</div>
+                </div>
+              </div>
+            </td>
+          </tr>
+        </ng-container>
+        <tr *ngIf="!carregandoReunioes && reunioes.length === 0">
+          <td colspan="5" style="text-align:center; color: var(--texto-suave);">
+            Nenhuma reunião cadastrada ainda.
+          </td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<!-- SUBTAB: CADASTRAR PAUTAS -->
+<div *ngIf="subtab === 'pautas'">
+  <div class="card">
+    <h2>Selecionar reunião</h2>
+    <div class="field">
+      <label>Reunião</label>
+      <select [ngModel]="reuniaoParaPautasId" (ngModelChange)="selecionarReuniaoParaPautas($event)">
+        <option *ngFor="let r of reunioes" [ngValue]="r.id">
+          Reunião {{ r.conselho }} — {{ r.data }}
+        </option>
+      </select>
+    </div>
+    <p *ngIf="reunioes.length === 0" class="field-hint">
+      Cadastre uma reunião na aba "Cadastrar Reunião" antes de adicionar pautas.
+    </p>
+  </div>
+
+  <div class="card" *ngIf="reuniaoParaPautasId">
+    <h2>Nova pauta</h2>
+    <p class="sub">Título e descrição da pauta que será votada nesta reunião</p>
+    <div class="field">
+      <label>Título da pauta</label>
+      <input
+        type="text"
+        style="width:100%"
+        [(ngModel)]="novaPautaTitulo"
+        name="novaPautaTitulo"
+        placeholder="ex: Aprovação do calendário acadêmico 2026/2"
+      />
+    </div>
+    <div class="field">
+      <label>Descrição (opcional)</label>
+      <textarea
+        style="width:100%;min-height:44px;"
+        [(ngModel)]="novaPautaDescricao"
+        name="novaPautaDescricao"
+        placeholder="Descrição breve da pauta"
+      ></textarea>
+    </div>
+    <button class="btn btn-primary" [disabled]="salvandoPauta" (click)="adicionarPauta()">
+      Adicionar pauta
+    </button>
+  </div>
+
+  <div class="card" *ngIf="reuniaoParaPautasId">
+    <div class="toolbar">
+      <h2 style="margin:0;">Pautas desta reunião</h2>
+      <span class="pill-note">{{ pautasDaReuniaoSelecionada.length }} pauta(s)</span>
+    </div>
+    <table>
+      <thead>
+        <tr>
+          <th>Título</th>
+          <th>Descrição</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr *ngFor="let p of pautasDaReuniaoSelecionada">
+          <td>{{ p.titulo }}</td>
+          <td>{{ p.descricao || '—' }}</td>
+        </tr>
+        <tr *ngIf="!carregandoPautas && pautasDaReuniaoSelecionada.length === 0">
+          <td colspan="2" style="text-align:center; color: var(--texto-suave);">
+            Nenhuma pauta cadastrada para esta reunião ainda.
+          </td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<!-- SUBTAB: CARREGAR LISTA DE CONSELHEIROS -->
+<div *ngIf="subtab === 'conselheiros'">
+  <div class="card">
+    <h2>Reunião</h2>
+    <p class="sub">
+      A lista de conselheiros pertence a esta reunião especificamente — cada reunião tem sua
+      própria lista, independente das demais. Remover alguém aqui não afeta nenhuma outra
+      reunião.
+    </p>
+    <div class="field">
+      <label>Reunião</label>
+      <select
+        [ngModel]="reuniaoParaConselheirosId"
+        (ngModelChange)="selecionarReuniaoParaConselheiros($event)"
+      >
+        <option *ngFor="let r of reunioes" [ngValue]="r.id">
+          Reunião {{ r.conselho }} — {{ r.data }}
+        </option>
+      </select>
+    </div>
+    <p *ngIf="reunioes.length === 0" class="field-hint">
+      Cadastre uma reunião na aba "Cadastrar Reunião" antes de carregar a lista de conselheiros.
+    </p>
+  </div>
+
+  <div class="card" *ngIf="reuniaoParaConselheirosId">
+    <h2>Carregar planilha de conselheiros</h2>
+    <p class="sub">
+      Formato aceito: .xlsx / .csv — colunas obrigatórias: <strong>Nome</strong> e
+      <strong>E-mail institucional</strong>
+    </p>
+    <div class="dropzone">
+      <div><strong>Arraste a planilha aqui</strong> ou clique para selecionar</div>
+      <label class="btn btn-primary">
+        Selecionar arquivo (.xlsx)
+        <input type="file" accept=".xlsx,.xls,.csv" (change)="aoSelecionarArquivoVotantes($event)" />
+      </label>
+    </div>
+  </div>
+
+  <div class="card" *ngIf="reuniaoParaConselheirosId && mostrarFormManual">
+    <h2>Adicionar conselheiro manualmente</h2>
+    <div class="grid-2">
+      <div class="field">
+        <label>Nome</label>
+        <input type="text" [(ngModel)]="novoNome" name="novoNome" placeholder="Nome completo" />
+      </div>
+      <div class="field">
+        <label>E-mail institucional</label>
+        <input
+          type="text"
+          [(ngModel)]="novoEmail"
+          name="novoEmail"
+          placeholder="nome.sobrenome@ufu.br"
+        />
+      </div>
+    </div>
+    <div style="display:flex; gap:10px;">
+      <button class="btn btn-primary" (click)="adicionarVotanteManual()">Salvar conselheiro</button>
+      <button class="btn btn-ghost" (click)="alternarFormManualVotante()">Cancelar</button>
+    </div>
+  </div>
+
+  <div class="card" *ngIf="reuniaoParaConselheirosId">
+    <div class="toolbar">
+      <div class="toolbar-left">
+        <h2 style="margin:0;">Conselheiros cadastrados nesta reunião</h2>
+        <span class="pill-note">{{ votantes.length }} conselheiro(s)</span>
+      </div>
+      <div class="toolbar-left">
+        <button class="btn btn-ghost btn-sm" (click)="alternarFormManualVotante()">
+          Adicionar manualmente
+        </button>
+        <button class="btn btn-outline btn-sm" (click)="exportarListaVotantes()">Exportar lista</button>
+      </div>
+    </div>
+
+    <p *ngIf="erroVotantes" class="field-hint" style="color: var(--vermelho);">{{ erroVotantes }}</p>
+
+    <table>
+      <thead>
+        <tr>
+          <th>Nome</th>
+          <th>E-mail institucional</th>
+          <th>Status</th>
+          <th></th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr *ngFor="let v of votantes">
+          <td>{{ v.nome }}</td>
+          <td>{{ v.email }}</td>
+          <td><span class="badge badge-verde">Válido</span></td>
+          <td style="text-align:right;">
+            <button class="btn btn-ghost btn-sm" (click)="removerVotante(v)">Remover</button>
+          </td>
+        </tr>
+        <tr *ngIf="!carregandoVotantes && votantes.length === 0">
+          <td colspan="4" style="text-align:center; color: var(--texto-suave);">
+            Nenhum conselheiro cadastrado nesta reunião ainda.
+          </td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+
+  <div class="card" *ngIf="reuniaoParaConselheirosId">
+    <h2>Conselheiros aptos nesta reunião</h2>
+    <p class="sub">
+      Combina a lista de conselheiros cadastrada acima com quem foi validado ou negado pela
+      secretaria especificamente nesta reunião, via pop-up de validação (na presença ou nos
+      votos, em Processar Votos e Presenças). Quem já é cadastrado aparece sempre como
+      "Cadastrado", mesmo que tenha sido negado numa pauta específica.
+    </p>
+
+    <div class="toolbar">
+      <span class="pill-note" *ngIf="conselheirosAptosDaReuniao.length > 0">
+        {{ conselheirosAptosDaReuniao.length }} pessoa(s)
+      </span>
+      <button
+        class="btn btn-outline btn-sm"
+        style="margin-left:auto;"
+        *ngIf="conselheirosAptosDaReuniao.length > 0"
+        (click)="baixarConselheirosAptosCsv()"
+      >
+        Baixar lista de conselheiros aptos (.csv)
+      </button>
+    </div>
+
+    <table style="margin-top:10px;" *ngIf="reuniaoParaConselheirosId && conselheirosAptosDaReuniao.length > 0">
+      <thead>
+        <tr>
+          <th>Nome / e-mail</th>
+          <th>Identificador</th>
+          <th>Status</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr *ngFor="let c of conselheirosAptosDaReuniao">
+          <td>{{ c.nomeExibicao }}</td>
+          <td>{{ c.identificador }}</td>
+          <td>
+            <span
+              class="badge"
+              [ngClass]="{
+                'badge-verde': c.status === statusConselheiroApto.CADASTRADO,
+                'badge-azul': c.status === statusConselheiroApto.VALIDADO,
+                'badge-vermelho': c.status === statusConselheiroApto.NEGADO
+              }"
+            >
+              {{
+                c.status === statusConselheiroApto.CADASTRADO
+                  ? 'Cadastrado'
+                  : c.status === statusConselheiroApto.VALIDADO
+                    ? 'Validado nesta reunião'
+                    : 'Negado nesta reunião'
+              }}
+            </span>
+          </td>
+        </tr>
+      </tbody>
+    </table>
+    <p
+      class="field-hint"
+      *ngIf="reuniaoParaConselheirosId && !carregandoConselheirosAptos && conselheirosAptosDaReuniao.length === 0"
+      style="margin-top:10px;"
+    >
+      Nenhum conselheiro cadastrado e nenhuma validação feita nesta reunião ainda.
+    </p>
+  </div>
+</div>

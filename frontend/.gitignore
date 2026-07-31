@@ -1,0 +1,17 @@
+# Dependências
+/node_modules
+
+# Build
+/dist
+/out-tsc
+/.angular
+
+# Editor / SO
+.vscode/
+.idea/
+*.iml
+.DS_Store
+Thumbs.db
+
+# Logs
+npm-debug.log*

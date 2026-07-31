@@ -1,0 +1,19 @@
+# Back-end (Maven / Java)
+backend/target/
+backend/data/
+*.class
+backend/*.log
+
+# Front-end (Angular / Node)
+frontend/node_modules/
+frontend/dist/
+frontend/out-tsc/
+frontend/.angular/
+npm-debug.log*
+
+# Editor / SO
+.vscode/
+.idea/
+*.iml
+.DS_Store
+Thumbs.db

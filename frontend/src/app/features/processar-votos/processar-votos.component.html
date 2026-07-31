@@ -1,0 +1,556 @@
+<div class="screen-header">
+  <h1>2. Processar Votos e Presenças</h1>
+  <p>
+    Para cada pauta votada na reunião do Teams, carregue a planilha exportada com os votos e,
+    depois, a planilha de presença. O sistema cruza os e-mails com a lista de conselheiros
+    cadastrada e sinaliza quem não é reconhecido — sem impedir o voto, apenas para validação da
+    secretaria.
+  </p>
+</div>
+
+<div class="subtabs">
+  <button
+    type="button"
+    class="subtab"
+    [class.active]="subtab === 'votos'"
+    (click)="irParaSubtab('votos')"
+  >
+    Apuração de Votação
+  </button>
+  <button
+    type="button"
+    class="subtab"
+    [class.active]="subtab === 'presenca'"
+    (click)="irParaSubtab('presenca')"
+  >
+    Lista de Presença
+  </button>
+</div>
+
+<!-- SUBTAB: APURAÇÃO DE VOTAÇÃO -->
+<div *ngIf="subtab === 'votos'">
+  <div class="card">
+    <div class="grid-2">
+      <div class="field">
+        <label>Reunião</label>
+        <select [ngModel]="reuniaoSelecionadaId" (ngModelChange)="selecionarReuniao($event)">
+          <option *ngFor="let r of reunioes" [ngValue]="r.id">
+            Reunião {{ r.conselho }} — {{ r.data }}
+          </option>
+        </select>
+      </div>
+      <div class="field">
+        <label>Pauta</label>
+        <select [ngModel]="pautaSelecionadaId" (ngModelChange)="aoTrocarPauta($event)">
+          <option *ngFor="let p of pautas" [ngValue]="p.id">
+            {{ p.titulo }}
+          </option>
+        </select>
+      </div>
+    </div>
+    <p class="field-hint" style="margin:-6px 0 14px;">
+      Ao trocar de pauta, carregue a planilha de votos correspondente para iniciar um novo
+      cruzamento.
+    </p>
+    <div class="dropzone" *ngIf="pautaSelecionadaId">
+      <div><strong>Carregar planilha de votos da pauta</strong> (exportada do Teams / Forms)</div>
+      <label class="btn btn-primary">
+        Selecionar arquivo (.xlsx)
+        <input type="file" accept=".xlsx,.xls,.csv" (change)="aoSelecionarArquivoVotos($event)" />
+      </label>
+    </div>
+    <p *ngIf="!pautaSelecionadaId" class="field-hint">
+      Cadastre uma reunião e ao menos uma pauta em "Detalhes da Reunião" para iniciar o cruzamento
+      de votos.
+    </p>
+  </div>
+
+  <!-- Cadastro manual de voto (ex.: alguém que votou pelo chat) -->
+  <div class="card" *ngIf="pautaSelecionadaId">
+    <div class="toolbar">
+      <h2 style="margin:0;">Cadastrar voto individual na mão</h2>
+      <button class="btn btn-ghost btn-sm" (click)="alternarFormVotoManual()">
+        {{ mostrarFormVotoManual ? 'Cancelar' : 'Cadastrar voto' }}
+      </button>
+    </div>
+    <p class="sub" style="margin-top:-8px;">
+      Use para alguém que votou pelo chat da reunião (fora da planilha). Se souber o e-mail,
+      informe-o; senão, o nome já é suficiente.
+    </p>
+    <div *ngIf="mostrarFormVotoManual">
+      <div class="grid-2">
+        <div class="field">
+          <label>E-mail (se souber)</label>
+          <input type="text" [(ngModel)]="manualEmail" name="manualEmail" placeholder="nome.sobrenome@ufu.br" />
+        </div>
+        <div class="field">
+          <label>Nome</label>
+          <input type="text" [(ngModel)]="manualNome" name="manualNome" placeholder="Nome completo" />
+        </div>
+      </div>
+      <div class="field">
+        <label>Voto</label>
+        <input
+          type="text"
+          [(ngModel)]="manualVoto"
+          name="manualVoto"
+          placeholder="Sim / Não / Abstenção, ou o nome do candidato"
+        />
+      </div>
+      <button class="btn btn-primary" (click)="registrarVotoManual()">Salvar voto</button>
+    </div>
+  </div>
+
+  <!-- Votos recebidos pelo chat da reunião (só a quantidade por opção, sem identificar quem votou) -->
+  <div class="card" *ngIf="pautaSelecionadaId">
+    <h2>Votos do chat</h2>
+    <p class="sub">
+      Aqui a secretaria não cadastra quem votou — só quantas pessoas escolheram cada opção pelo
+      chat. As opções abaixo já vêm da apuração desta pauta; edite a quantidade de cada uma e, se
+      precisar, adicione uma opção nova.
+    </p>
+    <table style="margin-bottom:14px;">
+      <thead>
+        <tr>
+          <th>Opção</th>
+          <th style="width:160px;">Quantidade no chat</th>
+          <th></th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr *ngFor="let item of itensChat; let i = index">
+          <td>
+            <input
+              type="text"
+              [(ngModel)]="item.opcao"
+              [name]="'opcaoChat-' + i"
+              placeholder="ex: Sim, Não, Abstenção, ou nome do candidato"
+            />
+          </td>
+          <td>
+            <input type="number" min="0" [(ngModel)]="item.quantidade" [name]="'quantidadeChat-' + i" />
+          </td>
+          <td style="text-align:right;">
+            <button class="btn btn-ghost btn-sm" (click)="removerOpcaoChat(i)">Remover</button>
+          </td>
+        </tr>
+        <tr *ngIf="itensChat.length === 0">
+          <td colspan="3" style="text-align:center; color: var(--texto-suave);">
+            Nenhuma opção ainda — carregue a planilha de votos desta pauta ou adicione uma opção manualmente.
+          </td>
+        </tr>
+      </tbody>
+    </table>
+    <div style="display:flex; gap:10px;">
+      <button class="btn btn-outline btn-sm" (click)="adicionarOpcaoChat()">Adicionar opção</button>
+      <button class="btn btn-primary" [disabled]="salvandoChat" (click)="salvarChat()">
+        Salvar votos do chat
+      </button>
+    </div>
+  </div>
+
+  <!-- Tabela e gráfico: quantidade de votos por opção -->
+  <div class="card" *ngIf="resumoOpcoes.length > 0">
+    <h2>Quantidade de votos por opção</h2>
+    <p class="sub">Votos apurados (válidos) na planilha + votos informados pelo chat, por opção.</p>
+    <table style="margin-bottom:18px;">
+      <thead>
+        <tr>
+          <th>Opção</th>
+          <th>Votos apurados</th>
+          <th>Votos do chat</th>
+          <th>Total</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr *ngFor="let r of resumoOpcoes">
+          <td>{{ r.opcao }}</td>
+          <td>{{ r.votosApurados }}</td>
+          <td>{{ r.votosChat }}</td>
+          <td><strong>{{ r.total }}</strong></td>
+        </tr>
+      </tbody>
+    </table>
+    <div class="resumo-chart">
+      <div class="resumo-chart-row" *ngFor="let r of resumoOpcoes">
+        <div class="resumo-chart-label">{{ r.opcao }}</div>
+        <div class="resumo-chart-bars">
+          <div class="resumo-bar-track-wrap">
+            <div class="resumo-bar-track">
+              <div class="resumo-bar-fill resumo-bar-apurados" [style.width.%]="percentual(r.votosApurados)"></div>
+            </div>
+            <span class="resumo-bar-value">{{ r.votosApurados }} apurados</span>
+          </div>
+          <div class="resumo-bar-track-wrap">
+            <div class="resumo-bar-track">
+              <div class="resumo-bar-fill resumo-bar-chat" [style.width.%]="percentual(r.votosChat)"></div>
+            </div>
+            <span class="resumo-bar-value">{{ r.votosChat }} chat</span>
+          </div>
+        </div>
+        <div class="resumo-chart-total">{{ r.total }}</div>
+      </div>
+    </div>
+    <div class="resumo-chart-legenda">
+      <span><i class="dot dot-apurados"></i> Votos apurados</span>
+      <span><i class="dot dot-chat"></i> Votos do chat</span>
+    </div>
+  </div>
+
+  <div class="stat-row" *ngIf="resumoOpcoes.length > 0">
+    <div class="stat-tile">
+      <div class="value">{{ totalVotosValidos() }}</div>
+      <div class="label">Total de votos válidos nesta pauta</div>
+    </div>
+    <div class="stat-tile">
+      <div class="value">{{ totalConselheirosVotaram() }} / {{ totalConselheirosAptosNestaPauta() }}</div>
+      <div class="label">Conselheiros que votaram (de quem tem direito nesta pauta)</div>
+    </div>
+    <div class="stat-tile">
+      <div class="value">{{ totalVotosNegados() }}</div>
+      <div class="label">Votos negados</div>
+    </div>
+    <div class="stat-tile">
+      <div class="value">{{ contarOnlineSemVotar() }}</div>
+      <div class="label">Online sem votar</div>
+    </div>
+  </div>
+
+  <div class="card" *ngIf="mostrarResultado">
+    <div class="toolbar">
+      <div class="toolbar-left">
+        <h2 style="margin:0;">Resultado do cruzamento</h2>
+        <span class="pill-note">{{ contadorResultado() }}</span>
+      </div>
+      <div class="toolbar-left">
+        <button class="btn btn-gold btn-sm" (click)="baixarPlanilhaValidada()">
+          Baixar planilha validada (.csv)
+        </button>
+      </div>
+    </div>
+    <table>
+      <thead>
+        <tr>
+          <th>E-mail</th>
+          <th>Voto</th>
+          <th>Reconhecimento</th>
+          <th>Status do voto</th>
+          <th></th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr *ngFor="let v of resultado">
+          <td>
+            {{ v.email }}
+            <span class="pill-note" style="margin-left:6px;" *ngIf="v.origem === 'MANUAL'">manual</span>
+          </td>
+          <td>{{ v.voto }}</td>
+          <td>
+            <span class="badge" [ngClass]="badgeReconhecimento(v.status).classe">{{
+              badgeReconhecimento(v.status).texto
+            }}</span>
+          </td>
+          <td>
+            <span class="badge" [ngClass]="badgeStatusVoto(v.status).classe">{{
+              badgeStatusVoto(v.status).texto
+            }}</span>
+          </td>
+          <td style="text-align:right;">
+            <button
+              *ngIf="v.foraDaLista"
+              class="btn btn-outline btn-sm"
+              (click)="revisar(v.email)"
+            >
+              {{ isPendente(v.status) ? 'Revisar' : 'Alterar decisão' }}
+            </button>
+          </td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+
+  <!-- Lista de votação: dentre os conselheiros aptos nesta pauta que estão ONLINE agora, o voto de cada um, ou "não votou". -->
+  <div class="card" *ngIf="pautaSelecionadaId && listaVotacao.length > 0">
+    <div class="toolbar">
+      <h2 style="margin:0;">Lista de votação</h2>
+      <span class="pill-note">{{ contadorListaVotacao() }}</span>
+    </div>
+    <p class="sub">
+      Mostra só quem está <strong>online agora</strong> nesta reunião, dentre os conselheiros
+      aptos nesta pauta (cadastrados ou validados via pop-up) — quem está offline, ou nunca
+      apareceu numa planilha de presença com coluna Atividade, não aparece aqui. Quem ainda não
+      votou fica destacado, sempre no topo, pra secretaria cobrar o voto de quem ainda está na
+      reunião.
+    </p>
+    <table *ngIf="listaVotacaoExibida().length > 0">
+      <thead>
+        <tr>
+          <th>
+            <span class="th-sort">
+              Nome / e-mail
+              <span class="th-sort-buttons">
+                <button
+                  type="button"
+                  class="sort-arrow"
+                  [class.ativo]="ordenacaoListaVotacaoAtiva('nome', 'asc')"
+                  title="Ordenar A→Z"
+                  (click)="ordenarListaVotacao('nome', 'asc')"
+                >▲</button>
+                <button
+                  type="button"
+                  class="sort-arrow"
+                  [class.ativo]="ordenacaoListaVotacaoAtiva('nome', 'desc')"
+                  title="Ordenar Z→A"
+                  (click)="ordenarListaVotacao('nome', 'desc')"
+                >▼</button>
+              </span>
+            </span>
+          </th>
+          <th>
+            <span class="th-sort">
+              Presença
+              <span class="th-sort-buttons">
+                <button
+                  type="button"
+                  class="sort-arrow"
+                  [class.ativo]="ordenacaoListaVotacaoAtiva('presenca', 'asc')"
+                  title="Ordenar crescente"
+                  (click)="ordenarListaVotacao('presenca', 'asc')"
+                >▲</button>
+                <button
+                  type="button"
+                  class="sort-arrow"
+                  [class.ativo]="ordenacaoListaVotacaoAtiva('presenca', 'desc')"
+                  title="Ordenar decrescente"
+                  (click)="ordenarListaVotacao('presenca', 'desc')"
+                >▼</button>
+              </span>
+            </span>
+          </th>
+          <th>
+            <span class="th-sort">
+              Voto
+              <span class="th-sort-buttons">
+                <button
+                  type="button"
+                  class="sort-arrow"
+                  [class.ativo]="ordenacaoListaVotacaoAtiva('voto', 'asc')"
+                  title="Ordenar A→Z"
+                  (click)="ordenarListaVotacao('voto', 'asc')"
+                >▲</button>
+                <button
+                  type="button"
+                  class="sort-arrow"
+                  [class.ativo]="ordenacaoListaVotacaoAtiva('voto', 'desc')"
+                  title="Ordenar Z→A"
+                  (click)="ordenarListaVotacao('voto', 'desc')"
+                >▼</button>
+              </span>
+            </span>
+          </th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr *ngFor="let l of listaVotacaoExibida()" [class.linha-alerta]="!l.votou">
+          <td>{{ l.nomeExibicao }}</td>
+          <td><span class="badge badge-verde">Online</span></td>
+          <td>
+            <span *ngIf="l.votou">{{ l.voto }}</span>
+            <span class="badge badge-amarelo" *ngIf="!l.votou">Não votou</span>
+          </td>
+        </tr>
+      </tbody>
+    </table>
+    <p class="field-hint" *ngIf="listaVotacaoExibida().length === 0" style="margin-top:10px;">
+      Nenhum conselheiro apto está online no momento nesta pauta.
+    </p>
+  </div>
+  <p
+    class="field-hint"
+    *ngIf="pautaSelecionadaId && mostrarResultado && listaVotacao.length === 0"
+    style="margin-top:-8px;"
+  >
+    Nenhum conselheiro apto identificado ainda para esta pauta.
+  </p>
+</div>
+
+<!-- SUBTAB: LISTA DE PRESENÇA -->
+<div *ngIf="subtab === 'presenca'">
+  <!-- Lista de presença da reunião - uma lista só, não depende de pauta selecionada -->
+  <div class="card">
+    <div class="toolbar">
+      <h2 style="margin:0;">Presença da reunião</h2>
+      <span class="pill-note" *ngIf="presenca">{{ presenca.participantesAtivos }} participante(s)</span>
+      <button
+        class="btn btn-outline btn-sm"
+        style="margin-left:auto;"
+        *ngIf="presenca && presenca.participantes.length > 0"
+        (click)="baixarListaPresenca()"
+      >
+        Baixar lista de presença atual (.csv)
+      </button>
+    </div>
+    <div class="stat-row" *ngIf="presenca" style="margin-bottom:16px;">
+      <div class="stat-tile">
+        <div class="value">{{ conselheirosOnlineAgora() }} / {{ totalConselheirosAptos() }}</div>
+        <div class="label">Conselheiros online agora (direito a voto)</div>
+      </div>
+      <div class="stat-tile">
+        <div class="value">{{ presenca.participantesAtivos }}</div>
+        <div class="label">Participantes ativos agora (total)</div>
+      </div>
+    </div>
+    <div class="dropzone" *ngIf="reuniaoSelecionadaId">
+      <div><strong>Carregar planilha de presença</strong></div>
+      <label class="btn btn-primary">
+        Selecionar arquivo (.xlsx)
+        <input type="file" accept=".xlsx,.xls,.csv" (change)="aoSelecionarArquivoPresenca($event)" />
+      </label>
+    </div>
+    <p *ngIf="!reuniaoSelecionadaId" class="field-hint">
+      Cadastre uma reunião em "Detalhes da Reunião" para conferir a presença.
+    </p>
+
+    <table style="margin-top:16px;" *ngIf="presenca && presenca.participantes.length > 0">
+      <thead>
+        <tr>
+          <th>Nome / e-mail</th>
+          <th>Origem</th>
+          <th>Online</th>
+          <th>Direito a voto</th>
+          <th></th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr *ngFor="let p of presenca.participantes">
+          <td>{{ p.nomeExibicao }}</td>
+          <td>
+            <span class="pill-note" *ngIf="p.origem === 'PLANILHA'">planilha</span>
+            <span class="pill-note" *ngIf="p.origem === 'VOTO'">votou</span>
+            <span class="pill-note" *ngIf="p.origem === 'MANUAL'">manual</span>
+          </td>
+          <td>
+            <span class="badge badge-verde" *ngIf="p.online === true">Online</span>
+            <span class="badge badge-vermelho" *ngIf="p.online === false">Offline</span>
+            <span class="field-hint" *ngIf="p.online === null">—</span>
+          </td>
+          <td>
+            <span class="badge" [ngClass]="p.apto ? 'badge-verde' : (p.pendente ? 'badge-amarelo' : 'badge-vermelho')">
+              {{ p.apto ? 'Apto a votar' : (p.pendente ? 'Aguardando validação' : 'Não apto') }}
+            </span>
+          </td>
+          <td style="text-align:right; white-space:nowrap;">
+            <button
+              *ngIf="!p.apto"
+              class="btn btn-outline btn-sm"
+              (click)="revisarPresenca(p.identificador)"
+            >
+              {{ p.pendente ? 'Revisar' : 'Alterar decisão' }}
+            </button>
+            <button class="btn btn-ghost btn-sm" (click)="removerParticipantePresenca(p)">Remover</button>
+          </td>
+        </tr>
+      </tbody>
+    </table>
+    <p class="field-hint" *ngIf="presenca && presenca.participantes.length === 0" style="margin-top:10px;">
+      Nenhum participante registrado na presença ainda.
+    </p>
+  </div>
+
+  <div class="card">
+    <div class="toolbar">
+      <h2 style="margin:0;">Histórico de presença por pauta</h2>
+      <button class="btn btn-gold btn-sm" (click)="baixarPlanilhaPresenca()">
+        Baixar planilha de presença (.csv)
+      </button>
+    </div>
+    <p class="sub" style="margin-top:-8px;">
+      Retrato de quantos participantes/conselheiros a lista de presença tinha no momento em que
+      cada pauta foi votada (ou teve a presença recalculada) — atualizado automaticamente, sem
+      precisar reimportar nada por pauta. Isso é sobre o passado (pauta por pauta); para o número
+      de conselheiros online agora, veja o cartão no topo da tela.
+    </p>
+    <div class="stat-row">
+      <div class="stat-tile">
+        <div class="value">{{ presencaHistorico.length }}</div>
+        <div class="label">Pautas com presença registrada</div>
+      </div>
+      <div class="stat-tile">
+        <div class="value">{{ ultimaParticipantesAtivos() }}</div>
+        <div class="label">Participantes ativos na última pauta (total)</div>
+      </div>
+      <div class="stat-tile">
+        <div class="value">{{ mediaConselheirosAptos() }}</div>
+        <div class="label">Média de conselheiros aptos por pauta</div>
+      </div>
+      <div class="stat-tile">
+        <div class="value">{{ mediaParticipantesAtivos() }}</div>
+        <div class="label">Média de participantes ativos por pauta</div>
+      </div>
+    </div>
+    <table>
+      <thead>
+        <tr>
+          <th>Pauta</th>
+          <th>Última atualização</th>
+          <th>Conselheiros aptos (direito a voto)</th>
+          <th>Participantes ativos (total)</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr *ngFor="let p of presencaHistorico">
+          <td>{{ p.pautaTitulo }}</td>
+          <td>{{ p.horarioRegistro | date: 'dd/MM HH:mm' }}</td>
+          <td><strong>{{ p.conselheirosOnline }}</strong></td>
+          <td>{{ p.participantesAtivos }}</td>
+        </tr>
+        <tr *ngIf="presencaHistorico.length === 0">
+          <td colspan="4" style="text-align:center; color: var(--texto-suave);">
+            Nenhum registro de presença ainda.
+          </td>
+        </tr>
+      </tbody>
+    </table>
+    <p class="field-hint" style="margin-top:10px;">
+      Obs.: "Conselheiros aptos" conta só quem está na lista de conselheiros cadastrada (ou foi
+      validado manualmente como apto) — é sobre direito a voto, não sobre status de conexão no
+      Teams; "Participantes ativos" é o total de presentes, incluindo
+      convidados e membros sem direito a voto.
+    </p>
+  </div>
+</div>
+
+<!-- Pop-up de quórum: quantas pessoas estão online agora e quantas são conselheiros, logo após importar um relatório do Teams com coluna Atividade.
+     Fica ANTES do pop-up de validação no HTML de propósito: os dois usam o mesmo z-index de .modal-overlay,
+     então quem vem depois no DOM empilha por cima — a validação (abaixo) precisa aparecer primeiro. -->
+<div class="modal-overlay" *ngIf="mostrarPopupOnline">
+  <div class="modal">
+    <h3>Presença atualizada</h3>
+    <p>
+      Neste momento, segundo o arquivo carregado:
+    </p>
+    <div class="stat-row">
+      <div class="stat-tile">
+        <div class="value">{{ popupOnlineAgora }}</div>
+        <div class="label">Pessoa(s) online agora</div>
+      </div>
+      <div class="stat-tile">
+        <div class="value">{{ popupConselheirosOnlineAgora }}</div>
+        <div class="label">Conselheiro(s) online agora (direito a voto)</div>
+      </div>
+    </div>
+    <p class="field-hint" style="margin-top:12px;">
+      Use esses números para conferir se o quórum da reunião está sendo atendido. A lista de
+      presença completa (abaixo) já foi atualizada por adição — ninguém foi removido.
+    </p>
+    <div class="modal-actions">
+      <button class="btn btn-primary" (click)="fecharPopupOnline()">Entendi</button>
+    </div>
+  </div>
+</div>
+
+<app-modal-validacao
+  [email]="emailModal"
+  [somenteReuniao]="origemModal === 'presenca'"
+  (resposta)="responderModal($event)"
+></app-modal-validacao>

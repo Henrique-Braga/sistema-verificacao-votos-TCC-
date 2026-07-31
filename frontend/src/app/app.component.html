@@ -1,0 +1,43 @@
+<div class="app">
+  <!-- TOP BAR -->
+  <div class="topbar">
+    <div class="topbar-left">
+      <div class="logo-badge">UFU</div>
+      <div class="topbar-title">
+        Sistema de Verificação de Votos
+        <small>Secretaria de Conselhos — Reuniões via Microsoft Teams</small>
+      </div>
+    </div>
+    <div class="topbar-right">
+      <div class="user-chip">
+        <div class="avatar">SC</div>
+        <span>Secretaria de Conselhos</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- SIDEBAR -->
+  <div class="sidebar">
+    <a class="nav-step" routerLink="/detalhes-reuniao" routerLinkActive="active">
+      <div class="nav-num">1</div>
+      <div>
+        <div class="nav-label">Detalhes da Reunião</div>
+        <div class="nav-desc">Cadastro de reunião, pautas e lista de conselheiros</div>
+      </div>
+    </a>
+    <a class="nav-step" routerLink="/processar-votos" routerLinkActive="active">
+      <div class="nav-num">2</div>
+      <div>
+        <div class="nav-label">Processar Votos e Presenças</div>
+        <div class="nav-desc">Apuração de votação e lista de presença</div>
+      </div>
+    </a>
+  </div>
+
+  <!-- MAIN -->
+  <main>
+    <router-outlet></router-outlet>
+  </main>
+</div>
+
+<app-toast></app-toast>

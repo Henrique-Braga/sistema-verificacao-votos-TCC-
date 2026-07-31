@@ -1,0 +1,46 @@
+server:
+  port: 8080
+
+spring:
+  application:
+    name: sistema-votos
+
+  # Banco H2 gravado em arquivo local, dentro da pasta "data" do projeto.
+  # Isso satisfaz o requisito de o sistema ficar armazenado localmente no computador
+  # (nao depende de instalar um servidor de banco de dados separado).
+  datasource:
+    url: jdbc:h2:file:./data/sistema-votos;AUTO_SERVER=TRUE
+    driver-class-name: org.h2.Driver
+    username: sa
+    password: ""
+
+  jpa:
+    hibernate:
+      # update: cria/ajusta as tabelas automaticamente a partir das entidades.
+      # Em um ambiente de producao real, o ideal seria trocar por migrations
+      # (Flyway/Liquibase); para o escopo deste TCC, "update" e suficiente.
+      ddl-auto: update
+    show-sql: false
+    properties:
+      hibernate:
+        format_sql: true
+
+  # Console web do H2, util para o desenvolvedor inspecionar o banco durante o TCC.
+  # Acessivel em http://localhost:8080/h2-console (JDBC URL igual ao datasource.url acima).
+  h2:
+    console:
+      enabled: true
+      path: /h2-console
+
+  servlet:
+    multipart:
+      max-file-size: 10MB
+      max-request-size: 10MB
+
+# Dominio institucional aceito como chave de validacao de votantes/e-mails.
+sistema:
+  dominio-email-institucional: "@ufu.br"
+
+logging:
+  level:
+    br.ufu.conselhos.votos: INFO
